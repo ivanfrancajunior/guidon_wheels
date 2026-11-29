@@ -1,76 +1,255 @@
-<h1 align="center">
-Guidon Organizer - Versão 2.0
-</h1>
+# Guidon Organizer
 
 <p align="center">
-<img src="assets/logo_guidom.png" alt="Guidom Logo" width="200"/>
+  <img src="assets/logo_guidom.png" alt="Logo Guidon" width="180">
 </p>
-
-<img src="https://i.imgur.com/waxVImv.png" width="100%"/>
-
-## 📝 Sobre o Projeto
-O **Guidon Organizer 2.0** é uma ferramenta desenvolvida para agilizar o dia a dia da **Guidon - Rodas Antigas**. O objetivo é simples e direto: automatizar a criação de materiais para anúncios.
-
-A partir de uma planilha (CSV ou Excel), o script separa cada item em sua própria pasta e gera automaticamente os textos de venda:
-1.  **descricao.txt**: Um texto completo com características técnicas para plataformas de venda.
-2.  **grupo.txt**: Uma versão resumida e formatada especificamente para postagens rápidas em grupos de WhatsApp/Facebook.
-
-Nesta versão 2.0, o foco foi transformar um script funcional em um código mais profissional, usando validação de dados e separação de tarefas.
-
----
-
-## ⚙️ Como funciona (Destaques Técnicos)
-
-Abaixo, explico como resolvi alguns desafios comuns de automação usando Python:
-
-### 1. Garantia de que os dados estão corretos (Pydantic)
-Diferente de scripts simples que podem quebrar com uma célula vazia na planilha, aqui usamos o **Pydantic** para validar se os preços são números, se o fabricante existe e para limpar textos (remover espaços extras e colocar em maiúsculo) antes de criar os arquivos.
-
-```python
-# Trecho do models.py que limpa e valida a marca automaticamente
-@field_validator("fabricante", mode="before")
-def validate_columns_names(cls, value):
-    if isinstance(value, str):
-        return value.strip().upper() # Padroniza para "VOLKSWAGEN" em vez de "  volks "
-    return value
-```
-
-### 2. "Lendo" medidas direto do nome (Regex)
-Para evitar que o usuário precise preencher cada detalhe (aro, tala, furação) em colunas separadas, implementei um buscador que usa **Expressões Regulares** para identificar esses padrões dentro do nome do produto.
-
-```python
-# Lógica em content_builder.py que identifica "15x6" ou "14x5.5" no texto
-match = re.search(r"(\d{2})[xX](\d{1,2}(?:[.,]\d)?)", texto)
-if match:
-    aro = match.group(1)
-    tala = match.group(2)
-```
-
-### 3. Orquestração sem interrupções
-O script foi desenhado para não parar no meio do caminho. Se a linha 10 da planilha estiver com erro, ele avisa no terminal, pula o item e continua processando os próximos até o fim.
-
----
-
-## 📂 Organização do Código
-O projeto é dividido em módulos para facilitar o entendimento:
-- **`main.py`**: O "chefe" que pede os dados ao usuário e coordena os serviços.
-- **`src/`**: Onde fica toda a inteligência (validação, leitura de planilha e criação de textos).
-- **`templates/`**: Modelos de texto que o sistema usa para preencher os arquivos `.txt`.
-
----
-
-## 📊 O que a planilha deve ter?
-O sistema aceita planilhas com os seguintes cabeçalhos (não importa se maiúsculo ou minúsculo):
-
-`DATA`, `FABRICANTE`, `MODELO`, `SKU`, `QTD`, `ACABAMENTO`, `MATERIAL`, `OLX | FACE`, `ML`, `CONCORRÊNCIA`, `ET`, `ARO`, `TALA`, `DIÂMETRO`.
-
----
-
-## 🚀 Como usar
-1. Instale as bibliotecas necessárias: `pip install pandas openpyxl pydantic`.
-2. Execute o script: `python main.py`.
-3. Arraste sua planilha para o terminal e escolha a pasta de destino.
 
 <p align="center">
-Simplificando o estoque e as vendas da <b>Guidon - Rodas Antigas</b>.
+  <strong>Automação de anúncios e organização de produtos para a Guidon – Rodas Antigas.</strong>
 </p>
+
+<p align="center">
+  <a href="https://guidon.streamlit.app/">Acessar aplicação online</a>
+</p>
+
+## Sobre o projeto
+
+O Guidon Organizer é uma aplicação criada para transformar dados de estoque em materiais prontos para publicação em marketplaces e redes sociais.
+
+A solução recebe uma planilha de produtos, valida e normaliza os dados, identifica informações técnicas e gera automaticamente uma estrutura organizada de pastas com descrições comerciais e dados do anúncio.
+
+O projeto nasceu de uma necessidade operacional real da Guidon – Rodas Antigas e evoluiu de um script local para uma aplicação web acessível pelo navegador.
+
+## Aplicação online
+
+A aplicação está publicada em Streamlit e pode ser utilizada diretamente pelo navegador:
+
+**[Abrir o Gerador Guidon](https://guidon.streamlit.app/)**
+
+O usuário pode:
+
+- enviar uma planilha de produtos;
+- selecionar o tipo de item;
+- validar e visualizar os registros processados;
+- gerar descrições comerciais automaticamente;
+- baixar todos os anúncios em um arquivo ZIP;
+- criar montagens quadradas a partir de uma ou duas imagens.
+
+O site permite que a equipe utilize a automação sem instalar Python, configurar ambiente ou executar comandos no terminal.
+
+## Resultado gerado
+
+Para cada produto, o sistema organiza os arquivos em uma pasta própria:
+
+```text
+ANUNCIOS_GERADOS/
+└── 1_VOLKSWAGEN_GOL/
+    ├── descricao.txt
+    ├── grupo.txt
+    └── dados.txt
+```
+
+Os arquivos gerados atendem diferentes canais de venda:
+
+- `descricao.txt`: descrição completa com características técnicas, informações comerciais e perguntas frequentes;
+- `grupo.txt`: versão resumida para divulgação em grupos de WhatsApp e Facebook;
+- `dados.txt`: resumo estruturado para conferência do produto;
+- imagem de referência: utilizada quando aplicável no processamento local.
+
+## Destaques técnicos
+
+### Validação e normalização de dados
+
+Os registros da planilha são convertidos em modelos Pydantic. Durante o processamento, o sistema trata campos vazios, normaliza quantidades, converte preços brasileiros e padroniza informações de fabricantes e medidas.
+
+Isso reduz erros manuais e evita que pequenas diferenças de preenchimento interrompam o processamento de toda a planilha.
+
+### Extração de informações técnicas
+
+Para produtos do tipo roda, expressões regulares identificam medidas diretamente na descrição, como:
+
+```text
+16x6,5
+5x100
+5x114,3
+```
+
+A aplicação utiliza essas informações para preencher automaticamente aro, tala e furação nos textos dos anúncios.
+
+### Templates editáveis
+
+As descrições comerciais ficam separadas da lógica de programação em arquivos de texto na pasta `templates/`. Isso permite alterar linguagem, perguntas frequentes, argumentos de venda e informações institucionais sem modificar o código principal.
+
+### Processamento resiliente
+
+Os produtos são processados individualmente. Quando uma linha apresenta erro de validação, o sistema informa o problema e continua com os demais registros, evitando perder todo o lote por causa de um único item.
+
+### Interface web e CLI
+
+O mesmo projeto oferece duas experiências:
+
+- **Streamlit:** interface web para uso simples por qualquer pessoa da equipe;
+- **CLI:** processamento local para automações, lotes maiores e rotinas que precisam acessar diretamente as pastas do computador.
+
+## Montagem de imagens
+
+O módulo de imagens cria uma composição quadrada 2×2 para facilitar a preparação de fotos de anúncios:
+
+- com uma imagem, repete a foto nos quatro quadrantes;
+- com duas imagens, organiza as fotos em uma grade;
+- preserva as dimensões originais quando as imagens possuem o mesmo tamanho;
+- exporta o resultado em JPEG.
+
+Essa funcionalidade também está disponível na aba **Montagem de Imagens** da aplicação web.
+
+## Arquitetura
+
+```text
+Interface Streamlit / CLI
+            │
+            ▼
+        Loader
+            │
+            ▼
+   Modelos Pydantic
+            │
+      ┌─────┴─────┐
+      ▼           ▼
+ContentBuilder  ImageManager
+      │           │
+      ▼           ▼
+  Templates    Assets
+      │
+      ▼
+Arquivos de anúncio e ZIP
+```
+
+A estrutura foi organizada por responsabilidades:
+
+```text
+.
+├── app.py                         # Aplicação Streamlit
+├── main.py                        # Interface de linha de comando
+├── assets/                        # Logo e imagens de referência
+├── templates/                     # Templates dos anúncios
+├── src/guidon/
+│   ├── core/
+│   │   ├── constants.py           # Constantes do domínio
+│   │   └── models.py              # Modelos e validações Pydantic
+│   └── services/
+│       ├── content_builder.py     # Geração dos textos
+│       ├── file_manager.py        # Criação das pastas
+│       ├── image_manager.py       # Organização das imagens
+│       └── loader.py              # Leitura de CSV e Excel
+├── utils/image_gen.py             # Montagem de imagens
+└── verify_fixes.py                # Verificações do domínio
+```
+
+## Tecnologias utilizadas
+
+- **Python 3.13+**;
+- **Streamlit** para a aplicação web;
+- **Pandas** para leitura e tratamento de dados;
+- **Pydantic** para modelagem e validação;
+- **OpenPyXL** para planilhas Excel;
+- **Pillow** para processamento de imagens;
+- **Typer** e **Rich** para experiências de linha de comando;
+- **Regex** para extração de medidas técnicas;
+- **uv** para gerenciamento e reprodutibilidade do ambiente.
+
+## Formato da planilha
+
+A entrada pode ser um arquivo CSV ou Excel com os seguintes campos:
+
+```text
+DATA
+FABRICANTE
+MODELO
+SKU
+QTD
+ACABAMENTO
+MATERIAL
+OLX | FACE
+ML
+CONCORRÊNCIA
+ET
+ARO
+TALA
+DIÂMETRO
+```
+
+Os campos principais são reutilizados nos modelos e templates para gerar os textos de cada anúncio.
+
+## Como executar localmente
+
+### Com `uv`
+
+```bash
+uv sync
+uv run streamlit run app.py
+```
+
+### Com `pip`
+
+```bash
+python -m venv .venv
+source .venv/bin/activate       # Linux/macOS
+# .venv\Scripts\activate       # Windows PowerShell
+
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Para executar a versão de linha de comando:
+
+```bash
+python main.py
+```
+
+A CLI solicita o caminho da planilha, o tipo de produto e a pasta de saída. Quando a pasta não é informada, utiliza `ANUNCIOS_GERADOS/` no diretório atual.
+
+## Templates de anúncios
+
+Os templates ficam em `templates/` e utilizam placeholders no formato `{campo}`. Entre os campos disponíveis estão:
+
+```text
+{fabricante}
+{modelo}
+{aro}
+{tala}
+{furacao}
+{offset}
+{diametro}
+{acabamento}
+{material}
+{sku}
+{preco_ml}
+{preco_avista}
+```
+
+Essa separação facilita a manutenção do conteúdo comercial e permite adaptar a comunicação para diferentes canais de venda.
+
+## Verificação rápida
+
+Para verificar a sintaxe dos módulos Python:
+
+```bash
+python -m compileall -q .
+```
+
+Para executar as verificações do domínio:
+
+```bash
+python verify_fixes.py
+```
+
+## Contexto de negócio
+
+O projeto automatiza uma etapa repetitiva do processo de vendas: transformar dados operacionais do estoque em conteúdo padronizado para publicação.
+
+Além de reduzir trabalho manual, a solução cria uma estrutura previsível de arquivos, facilita a conferência dos anúncios e torna o processo acessível para pessoas que não precisam conhecer programação.
+
+<p align="center">
+  <strong>Da planilha de estoque ao anúncio pronto para publicação.</strong>
+</p>
+
