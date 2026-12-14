@@ -19,6 +19,11 @@ from utils.image_gen import criar_montagem
 # ============================================================
 
 
+def formatar_moeda(valor: float) -> str:
+    """Formata um número no padrão monetário brasileiro (R$ 1.200,00)."""
+    return f"R$ {valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 def formatar_nome_pasta(index: int, produto) -> str:
     """Gera o nome da pasta numerado sequencialmente."""
 
@@ -71,8 +76,8 @@ def criar_pastas_e_arquivos(produtos, pasta_destino: Path):
             f.write(f"Modelo: {p.modelo}\n")
             f.write(f"SKU: {p.sku}\n")
             f.write(f"Quantidade: {p.qtd}\n")
-            f.write(f"Preço ML: R$ {p.preco_ml:.2f}\n")
-            f.write(f"Preço À Vista: R$ {p.preco_avista:.2f}\n")
+            f.write(f"Preço ML: {formatar_moeda(p.preco_ml)}\n")
+            f.write(f"Preço À Vista: {formatar_moeda(p.preco_avista)}\n")
 
 
 # ============================================================
