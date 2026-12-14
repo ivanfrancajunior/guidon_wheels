@@ -61,13 +61,34 @@ class ProdutoBase(BaseModel):
             return 0.0
         if isinstance(value, (float, int)):
             return float(value)
-        texto = (
-            str(value)
-            .replace("R$", "")
-            .replace(" ", "")
-            .replace(".", "")
-            .replace(",", ".")
-        )
+
+        texto = re.sub(r"[^\d,.\-]", "", str(value).replace("\xa0", ""))
+        if not texto:
+            return 0.0
+
+        tem_virgula = "," in texto
+        tem_ponto = "." in texto
+
+        if tem_virgula and tem_ponto:
+            # O separador decimal é o que aparece por último.
+            if texto.rfind(",") > texto.rfind("."):
+                # Formato BR: 1.200,00
+                texto = texto.replace(".", "").replace(",", ".")
+            else:
+                # Formato US: 1,200.00
+                texto = texto.replace(",", "")
+        elif tem_virgula:
+            # Vírgula única seguida de 3 dígitos = separador de milhar (1,200).
+            if texto.count(",") == 1 and len(texto.split(",")[1]) == 3:
+                texto = texto.replace(",", "")
+            else:
+                texto = texto.replace(",", ".")
+        elif tem_ponto:
+            # Vários pontos = milhares (1.200.000); ponto único com 3 dígitos
+            # depois também é milhar BR (1.200). Caso contrário é decimal (300.0).
+            if texto.count(".") > 1 or len(texto.split(".")[1]) == 3:
+                texto = texto.replace(".", "")
+
         try:
             return float(texto)
         except ValueError:
