@@ -9,7 +9,9 @@
 </p>
 
 <p align="center">
-  <a href="https://guidon.streamlit.app/">Acessar aplicação online</a>
+  <a href="https://guidonappv2.netlify.app/"><strong>🚀 Acessar a nova interface web (v2)</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://guidon.streamlit.app/">Acessar versão Streamlit (v1)</a>
 </p>
 
 ## Sobre o projeto
@@ -22,9 +24,24 @@ O projeto nasceu de uma necessidade operacional real da Guidon – Rodas Antigas
 
 ## Aplicação online
 
-A aplicação está publicada em Streamlit e pode ser utilizada diretamente pelo navegador:
+### Nova interface web (v2) — recomendada
 
-**[Abrir o Gerador Guidon](https://guidon.streamlit.app/)**
+A nova interface está publicada no Netlify, com processamento 100% no navegador (sem upload e sem servidor Python):
+
+**[Abrir o Gerador de descrições (v2)](https://guidonappv2.netlify.app/)**
+
+- gera apenas `descricao.txt` e `grupo.txt` por produto (sem `dados.txt`);
+- usa o título completo da planilha na 1ª linha do `grupo.txt`;
+- Calotão usa os mesmos textos de Calota;
+- campos e templates normalizados;
+- montagem de imagens 2×2;
+- opção de escolher onde salvar o ZIP/JPG (Chrome/Edge).
+
+### Versão Streamlit (v1)
+
+A versão anterior continua publicada em Streamlit e pode ser utilizada diretamente pelo navegador:
+
+**[Abrir o Gerador Guidon (v1)](https://guidon.streamlit.app/)**
 
 O usuário pode:
 

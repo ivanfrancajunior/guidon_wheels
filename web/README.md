@@ -1,5 +1,7 @@
 # Gerador de descrições — Interface Web (Astro)
 
+**Online:** https://guidonappv2.netlify.app/
+
 Nova interface web do **Guidon Rodas**, em desenvolvimento na branch `dev`.
 Substitui o front-end Streamlit por um site **estático** que processa planilhas
 e imagens **inteiramente no navegador** — sem servidor Python, sem upload e sem
