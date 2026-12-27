@@ -50,8 +50,14 @@ describe("normalização de fabricante", () => {
     expect(normalizarFabricante("volks")).toBe("Volkswagen");
     expect(normalizarFabricante(" VW ")).toBe("Volkswagen");
     expect(normalizarFabricante("gm")).toBe("Chevrolet");
+    expect(normalizarFabricante("chevrolet")).toBe("Chevrolet");
     expect(normalizarFabricante("Fiat")).toBe("Fiat");
-    expect(normalizarFabricante("fiat")).toBe("fiat");
+    expect(normalizarFabricante("fiat")).toBe("Fiat");
+    expect(normalizarFabricante("FIAT")).toBe("Fiat");
+    expect(normalizarFabricante("citroen")).toBe("Citroën");
+    // Siglas curtas em caixa alta são preservadas
+    expect(normalizarFabricante("BBS")).toBe("BBS");
+    expect(normalizarFabricante("  BBS  ")).toBe("BBS");
   });
 });
 
@@ -183,6 +189,7 @@ describe("criarProduto", () => {
     );
     expect(produto).toMatchObject({
       tipo: "calota",
+      fabricante: "Fiat",
       diametro: "14",
       acabamento: "Prata",
       material: "Plástico",
@@ -190,7 +197,7 @@ describe("criarProduto", () => {
       qtd: 4,
       precoAvista: 89.9,
       precoMl: 99.9,
-      formatDirname: "fiat_Calota_Uno",
+      formatDirname: "Fiat_Calota_Uno",
     });
   });
 

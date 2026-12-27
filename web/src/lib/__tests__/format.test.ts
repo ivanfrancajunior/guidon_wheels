@@ -5,6 +5,7 @@ import {
   formatarDecimal,
   formatarMoeda,
   formatarTamanhoArquivo,
+  normalizarEspacos,
   stem,
   tituloPython,
 } from "../format";
@@ -27,6 +28,13 @@ describe("formatadores", () => {
     expect(tituloPython("plástico")).toBe("Plástico");
     expect(tituloPython("3m")).toBe("3M");
     expect(tituloPython("")).toBe("");
+  });
+
+  it("remove espaços nas pontas e colapsa espaços internos", () => {
+    expect(normalizarEspacos("  Roda   Guidon  Jeep  ")).toBe(
+      "Roda Guidon Jeep",
+    );
+    expect(normalizarEspacos("")).toBe("");
   });
 
   it("extrai extensão e nome sem extensão", () => {

@@ -1,5 +1,5 @@
 import { FURACOES_CONHECIDAS } from "./constants";
-import { tituloPython } from "./format";
+import { normalizarEspacos, tituloPython } from "./format";
 import type { Produto, TipoProduto } from "./types";
 
 /**
@@ -28,17 +28,35 @@ export function textoCelula(valor: unknown): string {
   return String(valor);
 }
 
+/**
+ * Normaliza o nome do fabricante: remove espaços extras, resolve apelidos
+ * conhecidos e aplica Title Case no restante. Siglas curtas (2–3 letras,
+ * todas maiúsculas, como BBS, MRW e BMW) são preservadas.
+ */
 export function normalizarFabricante(valor: string): string {
-  const upper = valor.toUpperCase().trim();
-  if (upper === "VW" || upper === "VOLKS") return "Volkswagen";
-  if (upper === "GM") return "Chevrolet";
-  return valor;
+  const limpo = normalizarEspacos(valor);
+  const upper = limpo.toUpperCase();
+
+  if (upper === "VW" || upper === "VOLKS" || upper === "VOLKSWAGEN") {
+    return "Volkswagen";
+  }
+  if (upper === "GM" || upper === "CHEVY" || upper === "CHEVROLET") {
+    return "Chevrolet";
+  }
+  if (upper === "CITROEN") {
+    return "Citroën";
+  }
+  if (/^[A-Z]{2,3}$/.test(limpo)) {
+    return limpo;
+  }
+  return tituloPython(limpo);
 }
 
-/** str.title() do Python, usado em acabamento, material e concorrência. */
+/** Title Case com espaços colapsados, usado em acabamento, material e concorrência. */
 function normalizarTextoDescritivo(valor: string): string {
-  if (valor.trim() === "") return "";
-  return tituloPython(valor.trim());
+  const limpo = normalizarEspacos(valor);
+  if (limpo === "") return "";
+  return tituloPython(limpo);
 }
 
 /** Converte preços em formatos BR/US, igual ao price_handler do Pydantic. */
@@ -178,17 +196,18 @@ export function criarProduto(
 
   const fabricante = normalizarFabricante(row.fabricante);
 
+  const modeloOriginal = normalizarEspacos(row.modelo);
   const brutoModelo = temChave(row, "bruto_modelo")
-    ? row.bruto_modelo
-    : row.modelo;
+    ? normalizarEspacos(row.bruto_modelo)
+    : modeloOriginal;
 
-  let modelo = row.modelo;
+  let modelo = modeloOriginal;
   if (tipo === "roda") {
-    modelo = extrairModeloRoda(row.modelo);
+    modelo = normalizarEspacos(extrairModeloRoda(row.modelo));
   }
 
-  const sku = temChave(row, "sku") ? row.sku.trim() : "-";
-  const data = temChave(row, "dt") ? row.dt.trim() : "";
+  const sku = temChave(row, "sku") ? normalizarEspacos(row.sku) : "-";
+  const data = temChave(row, "dt") ? normalizarEspacos(row.dt) : "";
 
   const acabamento = temChave(row, "acabamento")
     ? normalizarTextoDescritivo(row.acabamento)
@@ -224,19 +243,18 @@ export function criarProduto(
   };
 
   if (tipo === "roda") {
-    base.offset = temChave(row, "et") ? row.et.trim() : "";
-    base.aro = temChave(row, "aro") ? row.aro.trim() : "";
-    base.tala = temChave(row, "tala") ? row.tala.trim() : "";
+    base.offset = temChave(row, "et") ? normalizarEspacos(row.et) : "";
+    base.aro = temChave(row, "aro") ? normalizarEspacos(row.aro) : "";
+    base.tala = temChave(row, "tala") ? normalizarEspacos(row.tala) : "";
   } else if (tipo === "calota") {
     base.diametro = temChave(row, "diâmetro")
-      ? row["diâmetro"].trim().toUpperCase()
+      ? normalizarEspacos(row["diâmetro"]).toUpperCase()
       : "";
   } else {
-    // Calotão: valor vazio vira "X" (default sem validação continua "" quando a coluna nem existe).
+    // Calotão: valor vazio vira "X" (default continua "" quando a coluna nem existe).
     if (temChave(row, "diâmetro")) {
-      const bruto = row["diâmetro"];
-      base.diametro =
-        bruto === "" ? "X" : bruto.trim().toUpperCase();
+      const bruto = normalizarEspacos(row["diâmetro"]);
+      base.diametro = bruto === "" ? "X" : bruto.toUpperCase();
     } else {
       base.diametro = "";
     }

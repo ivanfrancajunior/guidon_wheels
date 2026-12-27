@@ -1,26 +1,11 @@
 import {
   AlertTriangle,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  Circle,
-  CircleDot,
-  Clock,
-  Disc3,
   Download,
   FileSpreadsheet,
-  FolderArchive,
-  Info,
-  Layers,
   LoaderCircle,
-  Lock,
-  PackageOpen,
   RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  UploadCloud,
+  Upload,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import {
   useCallback,
@@ -28,36 +13,31 @@ import {
   useRef,
   useState,
   type DragEvent as ReactDragEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
 } from "react";
 
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card, CardHeader } from "@/components/ui/Card";
-import { NOME_ZIP, gerarZipDosProdutos } from "@/lib/arquivos";
+import { Card } from "@/components/ui/Card";
 import { extensaoDe, formatarMoeda, formatarTamanhoArquivo } from "@/lib/format";
-import { lerEValidarPlanilha } from "@/lib/loader";
 import { extrairMedidas } from "@/lib/models";
+import {
+  podeEscolherOndeSalvar,
+  salvarArquivo,
+} from "@/lib/salvarArquivo";
 import type { ErroLinha, Produto, TipoProduto } from "@/lib/types";
 import { cn } from "@/lib/utils";
+// Leitor de planilhas e gerador de ZIP são carregados sob demanda (import dinâmico
+// em processar()), para não pesar no carregamento inicial da página.
 
-const TIPOS: Array<{
-  value: TipoProduto;
-  label: string;
-  Icone: LucideIcon;
-}> = [
-  { value: "roda", label: "Roda", Icone: Disc3 },
-  { value: "calota", label: "Calota", Icone: CircleDot },
-  { value: "calotao", label: "Calotão", Icone: Circle },
+const TIPOS: Array<{ value: TipoProduto; label: string }> = [
+  { value: "roda", label: "Roda" },
+  { value: "calota", label: "Calota" },
+  { value: "calotao", label: "Calotão" },
 ];
 
 const DESCRICAO_TIPO: Record<TipoProduto, string> = {
-  roda: "Gera descricao.txt com a ficha técnica, grupo.txt para divulgação e dados.txt com o resumo.",
-  calota:
-    "Gera descricao.txt com a ficha técnica, grupo.txt para divulgação e dados.txt com o resumo.",
-  calotao:
-    "Gera apenas dados.txt com o resumo do produto — não há templates de descrição para calotão.",
+  roda: "Gera descrição e texto de grupo.",
+  calota: "Gera descrição e texto de grupo.",
+  calotao: "Gera descrição e texto de grupo com os modelos de calota.",
 };
 
 const COLUNAS_ACEITAS = [
@@ -82,52 +62,19 @@ const MAX_PREVIEW = 80;
 interface ResultadoTela {
   produtos: Produto[];
   erros: ErroLinha[];
-  totalLinhas: number;
   avisos: string[];
   qtdArquivos: number;
   zipTamanho: number;
+  zipBlob: Blob;
   zipUrl: string;
   nomeZip: string;
-}
-
-function Stat({
-  icone,
-  rotulo,
-  valor,
-  destaque = false,
-}: {
-  icone: ReactNode;
-  rotulo: string;
-  valor: string;
-  destaque?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "rounded-xl border px-3 py-2.5",
-        destaque
-          ? "border-warn/20 bg-warn-soft text-warn"
-          : "border-line bg-surface/70 text-ink",
-      )}
-    >
-      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] opacity-60">
-        {icone}
-        {rotulo}
-      </div>
-      <p className="mt-1 font-display text-2xl font-bold leading-none tracking-wide">
-        {valor}
-      </p>
-    </div>
-  );
 }
 
 function valoresRoda(produto: Produto) {
   const medidas = extrairMedidas(produto.brutoModelo);
   return {
-    aro:
-      produto.aro && produto.aro !== "?" ? produto.aro : medidas.aro,
-    tala:
-      produto.tala && produto.tala !== "?" ? produto.tala : medidas.tala,
+    aro: produto.aro && produto.aro !== "?" ? produto.aro : medidas.aro,
+    tala: produto.tala && produto.tala !== "?" ? produto.tala : medidas.tala,
     furacao: medidas.furacao,
   };
 }
@@ -140,8 +87,14 @@ export default function GeradorArquivos() {
   const [erroProcesso, setErroProcesso] = useState<string | null>(null);
   const [processando, setProcessando] = useState(false);
   const [resultado, setResultado] = useState<ResultadoTela | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [mensagemSalvo, setMensagemSalvo] = useState<string | null>(null);
+  const [podeEscolher, setPodeEscolher] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const dropzoneRef = useRef<HTMLButtonElement>(null);
+  const resultadoHeadingRef = useRef<HTMLHeadingElement>(null);
+  const focarDropzoneRef = useRef(false);
   const urlAtualRef = useRef<string | null>(null);
 
   const aplicarResultado = useCallback((novo: ResultadoTela | null) => {
@@ -151,6 +104,7 @@ export default function GeradorArquivos() {
     }
     if (novo) urlAtualRef.current = novo.zipUrl;
     setResultado(novo);
+    setMensagemSalvo(null);
   }, []);
 
   useEffect(() => {
@@ -161,6 +115,21 @@ export default function GeradorArquivos() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    setPodeEscolher(podeEscolherOndeSalvar());
+  }, []);
+
+  useEffect(() => {
+    if (resultado) resultadoHeadingRef.current?.focus();
+  }, [resultado]);
+
+  useEffect(() => {
+    if (!arquivo && focarDropzoneRef.current) {
+      focarDropzoneRef.current = false;
+      dropzoneRef.current?.focus();
+    }
+  }, [arquivo]);
 
   function selecionarTipo(novo: TipoProduto) {
     if (novo === tipo || processando) return;
@@ -175,14 +144,12 @@ export default function GeradorArquivos() {
     const extensao = extensaoDe(arquivoNovo.name);
     if (extensao === ".xls") {
       setErroArquivo(
-        'O formato antigo ".xls" não é suportado. Abra a planilha no Excel e salve como ".xlsx".',
+        "O formato .xls não é aceito. Salve a planilha como .xlsx e envie novamente.",
       );
       return;
     }
     if (extensao !== ".xlsx" && extensao !== ".csv") {
-      setErroArquivo(
-        "Formato não suportado. Envie um arquivo Excel (.xlsx) ou CSV (.csv).",
-      );
+      setErroArquivo("Envie uma planilha .xlsx ou .csv.");
       return;
     }
 
@@ -194,46 +161,49 @@ export default function GeradorArquivos() {
 
   function removerArquivo() {
     if (processando) return;
+    focarDropzoneRef.current = true;
     setArquivo(null);
     setErroArquivo(null);
     setErroProcesso(null);
     aplicarResultado(null);
   }
 
-  function aoArrastarSobre(evento: ReactDragEvent<HTMLDivElement>) {
+  function abrirSeletor() {
+    if (!processando) inputRef.current?.click();
+  }
+
+  function aoArrastarSobre(evento: ReactDragEvent<HTMLButtonElement>) {
     evento.preventDefault();
     if (!processando) setArrastando(true);
   }
 
-  function aoSairDoArraste(evento: ReactDragEvent<HTMLDivElement>) {
+  function aoSairDoArraste(evento: ReactDragEvent<HTMLButtonElement>) {
     if (!evento.currentTarget.contains(evento.relatedTarget as Node | null)) {
       setArrastando(false);
     }
   }
 
-  function aoSoltar(evento: ReactDragEvent<HTMLDivElement>) {
+  function aoSoltar(evento: ReactDragEvent<HTMLButtonElement>) {
     evento.preventDefault();
     setArrastando(false);
     const solto = evento.dataTransfer.files?.[0];
     if (solto) aceitarArquivo(solto);
   }
 
-  function abrirSeletor() {
-    if (!processando) inputRef.current?.click();
-  }
-
-  function aoTeclarNaZona(evento: ReactKeyboardEvent<HTMLDivElement>) {
-    if (evento.key === "Enter" || evento.key === " ") {
-      evento.preventDefault();
-      abrirSeletor();
-    }
-  }
-
   async function processar() {
-    if (!arquivo || processando) return;
+    if (processando) return;
+
+    if (!arquivo) {
+      setErroArquivo("Escolha uma planilha .xlsx ou .csv para processar.");
+      setErroProcesso(null);
+      aplicarResultado(null);
+      dropzoneRef.current?.focus();
+      return;
+    }
 
     setProcessando(true);
     setErroProcesso(null);
+    setErroArquivo(null);
     aplicarResultado(null);
 
     // Deixa o navegador pintar o estado de carregamento antes do processamento.
@@ -242,15 +212,17 @@ export default function GeradorArquivos() {
     });
 
     try {
+      const [{ lerEValidarPlanilha }, { NOME_ZIP, gerarZipDosProdutos }] =
+        await Promise.all([
+          import("@/lib/loader"),
+          import("@/lib/arquivos"),
+        ]);
+
       const validacao = await lerEValidarPlanilha(arquivo, tipo);
 
       if (validacao.produtos.length === 0) {
-        const detalhe =
-          validacao.erros.length > 0
-            ? ` ${validacao.erros.length} linha(s) apresentaram problema — confira se a planilha segue o modelo.`
-            : "";
         setErroProcesso(
-          `Nenhum produto válido foi encontrado na planilha.${detalhe}`,
+          "Nenhum produto válido foi encontrado. Confira se a planilha tem as colunas FABRICANTE e MODELO na primeira linha e tente novamente.",
         );
         return;
       }
@@ -265,10 +237,10 @@ export default function GeradorArquivos() {
       aplicarResultado({
         produtos: validacao.produtos,
         erros: validacao.erros,
-        totalLinhas: validacao.totalLinhas,
         avisos,
         qtdArquivos: totalArquivos,
         zipTamanho: blob.size,
+        zipBlob: blob,
         zipUrl,
         nomeZip: NOME_ZIP,
       });
@@ -276,548 +248,588 @@ export default function GeradorArquivos() {
       setErroProcesso(
         erro instanceof Error
           ? erro.message
-          : "Não foi possível processar a planilha.",
+          : "Não foi possível processar a planilha. Recarregue a página e tente novamente.",
       );
     } finally {
       setProcessando(false);
     }
   }
 
-  const previa = resultado
-    ? resultado.produtos.slice(0, MAX_PREVIEW)
-    : [];
+  async function salvarZip() {
+    if (!resultado || salvando) return;
+
+    setSalvando(true);
+    try {
+      const salvamento = await salvarArquivo(
+        resultado.zipBlob,
+        resultado.nomeZip,
+        resultado.zipUrl,
+        { descricao: "Arquivo ZIP", mime: "application/zip", extensao: ".zip" },
+      );
+      if (salvamento.status === "salvo") {
+        setMensagemSalvo(`ZIP salvo como ${salvamento.nome}.`);
+      } else if (salvamento.status === "cancelado") {
+        setMensagemSalvo("Salvamento cancelado.");
+      } else {
+        setMensagemSalvo(
+          "O download foi iniciado na pasta padrão do navegador.",
+        );
+      }
+    } catch {
+      setMensagemSalvo("Não foi possível salvar o arquivo. Tente novamente.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  const previa = resultado ? resultado.produtos.slice(0, MAX_PREVIEW) : [];
+
+  const statusAnuncio = processando
+    ? "Processando planilha."
+    : resultado
+      ? `${resultado.produtos.length} ${
+          resultado.produtos.length === 1
+            ? "produto validado"
+            : "produtos validados"
+        }. ${resultado.qtdArquivos} arquivos no ZIP. Download disponível.`
+      : "";
 
   return (
-    <div className="anim-fade-up">
-      <header className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted shadow-card">
-            <span className="h-1.5 w-1.5 rounded-full bg-brand ring-4 ring-brand/30" />
-            Ferramenta 01
-          </div>
-          <h1 className="font-display text-5xl font-extrabold uppercase leading-[0.92] tracking-tight sm:text-6xl">
-            Gerador de{" "}
-            <span className="relative inline-block">
-              Arquivos
-              <span className="absolute -bottom-1 left-0 h-1.5 w-full rounded-full bg-brand" />
-            </span>
-          </h1>
-          <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">
-            Envie a planilha de estoque, valide os dados e baixe um ZIP com uma
-            pasta por produto — cada uma com{" "}
-            <strong className="font-semibold text-ink">descricao.txt</strong>,{" "}
-            <strong className="font-semibold text-ink">grupo.txt</strong> e{" "}
-            <strong className="font-semibold text-ink">dados.txt</strong>.
-          </p>
-        </div>
-        <div className="hidden shrink-0 items-center gap-2 rounded-2xl border border-line bg-white px-4 py-3 text-xs font-medium text-muted shadow-card sm:flex">
-          <ShieldCheck className="h-4 w-4 text-ok" />
-          Processamento local
-        </div>
+    <div>
+      <p role="status" aria-live="polite" className="sr-only">
+        {statusAnuncio}
+      </p>
+
+      <header className="mb-6">
+        <h1 className="text-balance text-[28px] font-semibold leading-tight tracking-tight text-ink sm:text-[32px]">
+          Gerador de arquivos
+        </h1>
+        <p className="mt-1.5 max-w-[62ch] text-pretty text-[15px] leading-relaxed text-muted">
+          Envie a planilha de estoque e baixe um ZIP com uma pasta por produto:{" "}
+          <span className="font-mono text-sm text-ink">descricao.txt</span> e{" "}
+          <span className="font-mono text-sm text-ink">grupo.txt</span>.
+        </p>
       </header>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
-        {/* PASSO 01 — CONFIGURAÇÃO */}
-        <Card className="overflow-hidden">
-          <CardHeader
-            numero="01"
-            titulo="Configure o lote"
-            descricao="Escolha o tipo de produto e envie a planilha."
-          />
-
-          <div className="space-y-6 p-5 sm:p-6">
-            <div>
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
-                Tipo de produto
-              </p>
-              <div
-                role="radiogroup"
-                aria-label="Tipo de produto"
-                className="grid grid-cols-3 gap-2"
-              >
-                {TIPOS.map(({ value, label, Icone }) => {
-                  const ativo = tipo === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      role="radio"
-                      aria-checked={ativo}
-                      disabled={processando}
-                      onClick={() => selecionarTipo(value)}
+      <Card className="p-4 sm:p-5">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)_auto] lg:gap-6">
+          <fieldset
+            disabled={processando}
+            aria-describedby="tipo-ajuda"
+            className="m-0 min-w-0 border-0 p-0"
+          >
+            <legend className="mb-2 text-[13px] font-semibold leading-5 text-ink">
+              Tipo de produto
+            </legend>
+            <div className="grid grid-cols-3 gap-2">
+              {TIPOS.map((opcao) => {
+                const id = `tipo-${opcao.value}`;
+                return (
+                  <div key={opcao.value} className="min-w-0">
+                    <input
+                      type="radio"
+                      id={id}
+                      name="tipo-produto"
+                      value={opcao.value}
+                      checked={tipo === opcao.value}
+                      onChange={() => selecionarTipo(opcao.value)}
+                      className="peer sr-only"
+                    />
+                    <label
+                      htmlFor={id}
                       className={cn(
-                        "group flex flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-sm font-semibold transition-all outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-60",
-                        ativo
-                          ? "border-ink bg-ink text-white shadow-[0_12px_24px_-14px_rgba(13,13,12,0.8)]"
-                          : "border-line bg-surface text-muted hover:border-ink/30 hover:bg-white hover:text-ink",
+                        "flex h-10 w-full cursor-pointer items-center justify-center rounded-lg border border-line-strong bg-surface px-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-paper",
+                        "peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white",
+                        "peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink",
+                        "peer-disabled:cursor-not-allowed peer-disabled:opacity-60",
                       )}
                     >
-                      <Icone
-                        className={cn(
-                          "h-5 w-5 transition-colors",
-                          ativo
-                            ? "text-brand"
-                            : "text-muted-2 group-hover:text-ink",
-                        )}
-                      />
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted">
-                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-2" />
-                {DESCRICAO_TIPO[tipo]}
-              </p>
+                      {opcao.label}
+                    </label>
+                  </div>
+                );
+              })}
             </div>
+            <p
+              id="tipo-ajuda"
+              className="mt-2 text-xs leading-relaxed text-muted"
+            >
+              {DESCRICAO_TIPO[tipo]}
+            </p>
+          </fieldset>
 
-            <div>
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <label
-                  htmlFor="input-planilha"
-                  className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted"
-                >
-                  Planilha de produtos
-                </label>
-                <span className="text-[11px] font-medium text-muted-2">
-                  .xlsx ou .csv
-                </span>
-              </div>
+          <div className="min-w-0">
+            <p className="mb-2 text-[13px] font-semibold leading-5 text-ink">
+              Planilha
+            </p>
 
-              <input
-                ref={inputRef}
-                id="input-planilha"
-                type="file"
-                accept=".xlsx,.csv"
-                className="sr-only"
-                onChange={(evento) => {
-                  aceitarArquivo(evento.target.files?.[0]);
-                  evento.target.value = "";
-                }}
-              />
+            <input
+              ref={inputRef}
+              id="planilha-input"
+              type="file"
+              accept=".xlsx,.csv"
+              tabIndex={-1}
+              aria-hidden="true"
+              className="sr-only"
+              onChange={(evento) => {
+                aceitarArquivo(evento.target.files?.[0]);
+                evento.target.value = "";
+              }}
+            />
 
-              {arquivo ? (
-                <div className="anim-pop flex items-center gap-3 rounded-xl border border-line bg-surface p-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand/30 text-ink">
-                    <FileSpreadsheet className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">
-                      {arquivo.name}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted">
-                      {formatarTamanhoArquivo(arquivo.size)} · pronto para
-                      processar
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={abrirSeletor}
-                    disabled={processando}
-                    title="Trocar arquivo"
-                    aria-label="Trocar arquivo"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50"
-                  >
-                    <RefreshCw className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={removerArquivo}
-                    disabled={processando}
-                    title="Remover arquivo"
-                    aria-label="Remover arquivo"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
+            {arquivo ? (
+              <div className="flex min-h-[52px] items-center gap-3 rounded-lg border border-line bg-paper/50 px-3 py-2">
+                <FileSpreadsheet
+                  className="h-5 w-5 shrink-0 text-muted"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="break-all text-sm font-medium leading-snug text-ink">
+                    {arquivo.name}
+                  </p>
+                  <p className="mt-0.5 text-xs tabular-nums text-muted">
+                    {formatarTamanhoArquivo(arquivo.size)}
+                  </p>
                 </div>
-              ) : (
-                <div
-                  role="button"
-                  tabIndex={0}
-                  aria-label="Escolher planilha de produtos"
+                <button
+                  type="button"
                   onClick={abrirSeletor}
-                  onKeyDown={aoTeclarNaZona}
-                  onDragOver={aoArrastarSobre}
-                  onDragLeave={aoSairDoArraste}
-                  onDrop={aoSoltar}
-                  className={cn(
-                    "group flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-8 text-center transition-all outline-none focus-visible:ring-2 focus-visible:ring-ink",
-                    arrastando
-                      ? "border-ink bg-brand/25"
-                      : "border-line-strong bg-surface hover:border-ink/40 hover:bg-brand/10",
-                  )}
+                  disabled={processando}
+                  aria-label="Trocar planilha"
+                  title="Trocar planilha"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors duration-150 hover:bg-surface hover:text-ink disabled:pointer-events-none disabled:opacity-50"
                 >
-                  <div
-                    className={cn(
-                      "mb-3 flex h-12 w-12 items-center justify-center rounded-xl transition-all group-hover:-translate-y-0.5",
-                      arrastando
-                        ? "bg-ink text-brand"
-                        : "bg-white text-ink shadow-sm",
-                    )}
-                  >
-                    <UploadCloud className="h-6 w-6" />
-                  </div>
-                  <p className="text-sm font-semibold">
-                    {arrastando
-                      ? "Solte a planilha aqui"
-                      : "Arraste a planilha ou clique para escolher"}
-                  </p>
-                  <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted">
-                    Excel (.xlsx) ou CSV. A primeira linha deve conter os
-                    cabeçalhos.
-                  </p>
-                </div>
-              )}
-
-              {erroArquivo ? (
-                <p
-                  role="alert"
-                  className="mt-2.5 flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-xs font-medium leading-relaxed text-danger"
+                  <RefreshCw
+                    className="h-4 w-4"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={removerArquivo}
+                  disabled={processando}
+                  aria-label="Remover planilha"
+                  title="Remover planilha"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors duration-150 hover:bg-surface hover:text-ink disabled:pointer-events-none disabled:opacity-50"
                 >
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  {erroArquivo}
-                </p>
-              ) : null}
-            </div>
-
-            <details className="group rounded-xl border border-line bg-surface/60 px-4 py-3 text-xs text-muted">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold text-ink">
-                Ver colunas aceitas na planilha
-                <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {COLUNAS_ACEITAS.map((coluna) => (
-                  <code
-                    key={coluna}
-                    className="rounded-md border border-line bg-white px-2 py-0.5 text-[11px] font-medium text-muted"
-                  >
-                    {coluna}
-                  </code>
-                ))}
-              </div>
-              <p className="mt-2.5 leading-relaxed">
-                Apenas <strong className="text-ink">FABRICANTE</strong> e{" "}
-                <strong className="text-ink">MODELO</strong> são obrigatórias.
-                As demais são opcionais e preenchidas automaticamente quando
-                possível (medidas e furação são extraídas do modelo da roda).
-              </p>
-            </details>
-
-            <div>
-              <Button
-                size="lg"
-                className="w-full"
-                onClick={processar}
-                disabled={!arquivo || processando}
-              >
-                {processando ? (
-                  <>
-                    <LoaderCircle className="h-5 w-5 animate-spin" />
-                    Processando planilha…
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-5 w-5" />
-                    Processar e gerar arquivos
-                  </>
-                )}
-              </Button>
-              <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-muted-2">
-                <Lock className="h-3 w-3" />
-                Nada é enviado para a internet.
-              </p>
-            </div>
-          </div>
-        </Card>
-
-        {/* PASSO 02 — RESULTADO */}
-        <Card className="flex min-h-[560px] flex-col overflow-hidden">
-          <CardHeader
-            numero="02"
-            titulo="Resultado"
-            descricao={
-              resultado
-                ? "Confira os dados e baixe o pacote."
-                : "Os anúncios gerados aparecerão aqui."
-            }
-            acao={
-              resultado ? (
-                <Badge variant="ok">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Pronto
-                </Badge>
-              ) : (
-                <Badge variant="outline">
-                  <Clock className="h-3.5 w-3.5" />
-                  Aguardando
-                </Badge>
-              )
-            }
-          />
-
-          <div className="flex flex-1 flex-col p-5 sm:p-6">
-            {erroProcesso ? (
-              <div
-                role="alert"
-                className="mb-5 flex items-start gap-3 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger"
-              >
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <div>
-                  <p className="font-semibold">
-                    Não foi possível processar a planilha
-                  </p>
-                  <p className="mt-0.5 text-xs leading-relaxed opacity-90">
-                    {erroProcesso}
-                  </p>
-                </div>
-              </div>
-            ) : null}
-
-            {!resultado ? (
-              <div className="bg-dots flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-line-strong bg-surface/70 px-6 py-12 text-center">
-                <div className="relative mb-5 flex h-20 w-20 items-center justify-center rounded-2xl bg-ink text-brand shadow-card">
-                  <PackageOpen className="h-9 w-9" />
-                  <span className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-brand text-ink shadow-brand">
-                    <Sparkles className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-                <h3 className="font-display text-2xl font-bold uppercase tracking-wide">
-                  Tudo pronto para começar
-                </h3>
-                <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted">
-                  Escolha o tipo de produto, envie a planilha e clique em{" "}
-                  <span className="font-semibold text-ink">Processar</span>. Em
-                  segundos os anúncios estarão prontos para baixar.
-                </p>
-                <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-[11px] font-medium text-muted">
-                  {["descricao.txt", "grupo.txt", "dados.txt"].map((nome) => (
-                    <span
-                      key={nome}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-1"
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5 text-muted-2" />
-                      {nome}
-                    </span>
-                  ))}
-                </div>
+                  <X
+                    className="h-4 w-4"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </button>
               </div>
             ) : (
-              <>
-                <div className="anim-fade-up relative overflow-hidden rounded-2xl bg-ink p-5 text-white sm:p-6">
-                  <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-brand/15 blur-2xl" />
-                  <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-start gap-4">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand text-ink">
-                        <Check className="h-6 w-6" strokeWidth={3} />
-                      </div>
-                      <div>
-                        <p className="font-display text-3xl font-extrabold uppercase leading-none tracking-wide">
-                          {resultado.produtos.length}{" "}
-                          {resultado.produtos.length === 1
-                            ? "produto validado"
-                            : "produtos validados"}
-                        </p>
-                        <p className="mt-2 text-sm leading-relaxed text-white/60">
-                          {resultado.erros.length === 0
-                            ? "Todas as linhas foram processadas com sucesso."
-                            : `${resultado.erros.length} ${
-                                resultado.erros.length === 1
-                                  ? "linha foi ignorada"
-                                  : "linhas foram ignoradas"
-                              } — veja os detalhes abaixo.`}
-                        </p>
-                      </div>
-                    </div>
-                    <a
-                      href={resultado.zipUrl}
-                      download={resultado.nomeZip}
-                      className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-bold text-ink shadow-brand transition-all hover:bg-brand-strong active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-                    >
-                      <Download className="h-4 w-4" />
-                      Baixar pacote (.zip)
-                    </a>
-                  </div>
-                </div>
-
-                <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <Stat
-                    icone={<Layers className="h-3.5 w-3.5" />}
-                    rotulo="Produtos"
-                    valor={String(resultado.produtos.length)}
-                  />
-                  <Stat
-                    icone={<FolderArchive className="h-3.5 w-3.5" />}
-                    rotulo="Arquivos"
-                    valor={String(resultado.qtdArquivos)}
-                  />
-                  <Stat
-                    icone={<Download className="h-3.5 w-3.5" />}
-                    rotulo="Tamanho"
-                    valor={formatarTamanhoArquivo(resultado.zipTamanho)}
-                  />
-                  <Stat
-                    icone={<AlertTriangle className="h-3.5 w-3.5" />}
-                    rotulo="Ignoradas"
-                    valor={String(resultado.erros.length)}
-                    destaque={resultado.erros.length > 0}
-                  />
-                </div>
-
-                {resultado.erros.length > 0 ? (
-                  <details className="group mt-4 rounded-xl border border-warn/20 bg-warn-soft px-4 py-3 text-xs text-warn">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold">
-                      <span className="flex items-center gap-2">
-                        <AlertTriangle className="h-4 w-4 shrink-0" />
-                        {resultado.erros.length}{" "}
-                        {resultado.erros.length === 1
-                          ? "linha ignorada"
-                          : "linhas ignoradas"}
-                      </span>
-                      <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
-                    </summary>
-                    <ul className="scroll-slim mt-2 max-h-36 space-y-1 overflow-y-auto pr-1 leading-relaxed">
-                      {resultado.erros.map((erro) => (
-                        <li key={erro.linha}>
-                          <span className="font-semibold">
-                            Linha {erro.linha}:
-                          </span>{" "}
-                          {erro.mensagem}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                ) : null}
-
-                {resultado.avisos.length > 0 ? (
-                  <div className="mt-4 rounded-xl border border-warn/20 bg-warn-soft px-4 py-3 text-xs leading-relaxed text-warn">
-                    <p className="flex items-center gap-2 font-semibold">
-                      <AlertTriangle className="h-4 w-4 shrink-0" />
-                      Alguns textos não puderam ser gerados
-                    </p>
-                    <ul className="mt-1 list-inside list-disc space-y-0.5">
-                      {resultado.avisos.map((aviso, indice) => (
-                        <li key={indice}>{aviso}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-
-                <div className="mt-6">
-                  <div className="mb-3 flex items-end justify-between gap-3">
-                    <div>
-                      <h3 className="font-display text-2xl font-bold uppercase leading-none tracking-wide">
-                        Pré-visualização
-                      </h3>
-                      <p className="mt-1.5 text-xs leading-relaxed text-muted">
-                        {resultado.produtos.length > MAX_PREVIEW
-                          ? `Mostrando os primeiros ${MAX_PREVIEW} de ${resultado.produtos.length} produtos — todos vão para o ZIP.`
-                          : "Confira os dados normalizados antes de baixar."}
-                      </p>
-                    </div>
-                    <Badge variant="neutral">
-                      {resultado.produtos.length}{" "}
-                      {resultado.produtos.length === 1 ? "item" : "itens"}
-                    </Badge>
-                  </div>
-
-                  <div className="scroll-slim overflow-x-auto rounded-xl border border-line">
-                    <table className="w-full min-w-[720px] border-collapse text-left text-sm">
-                      <thead>
-                        <tr className="bg-surface text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
-                          <th className="px-3 py-2.5 text-center">#</th>
-                          <th className="px-3 py-2.5">Fabricante</th>
-                          <th className="px-3 py-2.5">Modelo</th>
-                          <th className="px-3 py-2.5">SKU</th>
-                          <th className="px-3 py-2.5 text-center">Qtd</th>
-                          {tipo === "roda" ? (
-                            <>
-                              <th className="px-3 py-2.5">Aro</th>
-                              <th className="px-3 py-2.5">Tala</th>
-                              <th className="px-3 py-2.5">Furação</th>
-                              <th className="px-3 py-2.5">ET</th>
-                            </>
-                          ) : (
-                            <th className="px-3 py-2.5">Diâmetro</th>
-                          )}
-                          <th className="px-3 py-2.5">Acabamento</th>
-                          <th className="px-3 py-2.5 text-right">OLX / Face</th>
-                          <th className="px-3 py-2.5 text-right">
-                            Mercado Livre
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-line">
-                        {previa.map((produto, indice) => (
-                          <tr
-                            key={`${indice}-${produto.sku}`}
-                            className="bg-white transition-colors hover:bg-brand/[0.08]"
-                          >
-                            <td className="px-3 py-2.5 text-center text-xs font-semibold text-muted-2">
-                              {indice + 1}
-                            </td>
-                            <td className="whitespace-nowrap px-3 py-2.5 font-medium">
-                              {produto.fabricante || "—"}
-                            </td>
-                            <td className="px-3 py-2.5 font-semibold">
-                              {produto.modelo || "—"}
-                            </td>
-                            <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-muted">
-                              {produto.sku || "—"}
-                            </td>
-                            <td className="px-3 py-2.5 text-center tabular-nums">
-                              {produto.qtd}
-                            </td>
-                            {tipo === "roda" ? (
-                              (() => {
-                                const valores = valoresRoda(produto);
-                                return (
-                                  <>
-                                    <td className="whitespace-nowrap px-3 py-2.5">
-                                      {valores.aro}
-                                    </td>
-                                    <td className="whitespace-nowrap px-3 py-2.5">
-                                      {valores.tala}
-                                    </td>
-                                    <td className="whitespace-nowrap px-3 py-2.5">
-                                      {valores.furacao}
-                                    </td>
-                                    <td className="whitespace-nowrap px-3 py-2.5">
-                                      {produto.offset || "?"}
-                                    </td>
-                                  </>
-                                );
-                              })()
-                            ) : (
-                              <td className="whitespace-nowrap px-3 py-2.5">
-                                {produto.diametro || "—"}
-                              </td>
-                            )}
-                            <td className="whitespace-nowrap px-3 py-2.5 text-muted">
-                              {produto.acabamento || "—"}
-                            </td>
-                            <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums">
-                              {formatarMoeda(produto.precoAvista)}
-                            </td>
-                            <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums">
-                              {formatarMoeda(produto.precoMl)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <p className="mt-3 text-[11px] leading-relaxed text-muted-2">
-                    O ZIP contém uma pasta numerada por produto, na mesma ordem
-                    da pré-visualização.
-                  </p>
-                </div>
-              </>
+              <button
+                ref={dropzoneRef}
+                type="button"
+                onClick={abrirSeletor}
+                onDragOver={aoArrastarSobre}
+                onDragLeave={aoSairDoArraste}
+                onDrop={aoSoltar}
+                className={cn(
+                  "flex min-h-[52px] w-full items-center gap-3 rounded-lg border border-dashed px-3 py-2 text-left transition-colors duration-150",
+                  arrastando
+                    ? "border-ink bg-brand-soft"
+                    : "border-line-strong bg-paper/40 hover:border-ink hover:bg-brand-soft/40",
+                )}
+              >
+                <Upload
+                  className="h-5 w-5 shrink-0 text-muted"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-ink">
+                    {arrastando ? "Solte a planilha aqui" : "Escolher planilha"}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted">
+                    ou arraste um arquivo .xlsx ou .csv
+                  </span>
+                </span>
+              </button>
             )}
+
+            {erroArquivo ? (
+              <p
+                role="alert"
+                className="mt-2 flex items-start gap-2 text-[13px] leading-snug text-danger"
+              >
+                <AlertTriangle
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>{erroArquivo}</span>
+              </p>
+            ) : null}
           </div>
-        </Card>
-      </div>
+
+          <div className="flex flex-col lg:min-w-[172px]">
+            <span
+              aria-hidden="true"
+              className="mb-2 hidden h-5 lg:block"
+            />
+            <Button
+              size="lg"
+              variant={resultado ? "outline" : "primary"}
+              onClick={() => void processar()}
+              disabled={processando}
+              className="w-full lg:w-auto"
+            >
+              {processando ? (
+                <>
+                  <LoaderCircle
+                    className="h-4 w-4 animate-spin"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  Processando…
+                </>
+              ) : (
+                "Processar planilha"
+              )}
+            </Button>
+          </div>
+        </div>
+
+        <details className="mt-5 border-t border-line pt-3">
+          <summary className="w-fit text-[13px] font-medium text-muted transition-colors duration-150 hover:text-ink">
+            Colunas aceitas na planilha
+          </summary>
+          <div className="mt-2 text-xs leading-relaxed text-muted">
+            <p>
+              Obrigatórias:{" "}
+              <span className="font-mono text-ink">FABRICANTE</span> e{" "}
+              <span className="font-mono text-ink">MODELO</span>. As demais são
+              opcionais e preenchidas automaticamente quando possível.
+            </p>
+            <p className="mt-1.5 break-words font-mono leading-relaxed text-ink/80">
+              {COLUNAS_ACEITAS.join(" · ")}
+            </p>
+          </div>
+        </details>
+      </Card>
+
+      {erroProcesso ? (
+        <div
+          role="alert"
+          className="anim-enter mt-6 flex items-start gap-2.5 rounded-lg border border-danger/25 bg-danger-soft px-4 py-3 text-sm leading-relaxed text-danger"
+        >
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <p>{erroProcesso}</p>
+        </div>
+      ) : null}
+
+      {processando ? (
+        <p className="mt-8 flex items-center gap-2 text-sm text-muted">
+          <LoaderCircle
+            className="h-4 w-4 animate-spin"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          Lendo a planilha e gerando os arquivos…
+        </p>
+      ) : null}
+
+      {!resultado && !processando && !erroProcesso ? (
+        <section aria-labelledby="vazio-titulo" className="mt-8 max-w-[62ch]">
+          <h2
+            id="vazio-titulo"
+            className="text-sm font-semibold text-ink"
+          >
+            Nenhum arquivo gerado ainda
+          </h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            Envie uma planilha acima e clique em Processar planilha. O ZIP traz
+            uma pasta por produto, com descricao.txt e grupo.txt.
+          </p>
+        </section>
+      ) : null}
+
+      {resultado ? (
+        <section
+          aria-labelledby="resultado-titulo"
+          className="anim-enter mt-8 border-t border-line pt-6"
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2
+                ref={resultadoHeadingRef}
+                id="resultado-titulo"
+                tabIndex={-1}
+                className="text-xl font-semibold leading-tight tracking-tight text-ink"
+              >
+                {resultado.produtos.length}{" "}
+                {resultado.produtos.length === 1
+                  ? "produto validado"
+                  : "produtos validados"}
+              </h2>
+              <p className="mt-1 text-sm leading-relaxed text-muted">
+                {resultado.erros.length === 0
+                  ? "Todas as linhas foram lidas."
+                  : `${resultado.erros.length} ${
+                      resultado.erros.length === 1
+                        ? "linha ignorada"
+                        : "linhas ignoradas"
+                    }.`}{" "}
+                <span className="whitespace-nowrap tabular-nums">
+                  {resultado.qtdArquivos} arquivos
+                </span>{" "}
+                ·{" "}
+                <span className="whitespace-nowrap tabular-nums">
+                  {formatarTamanhoArquivo(resultado.zipTamanho)}
+                </span>
+              </p>
+            </div>
+            <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:items-end">
+              <Button
+                size="lg"
+                onClick={() => void salvarZip()}
+                disabled={salvando}
+                className="w-full sm:w-auto"
+              >
+                {salvando ? (
+                  <LoaderCircle
+                    className="h-4 w-4 animate-spin"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Download
+                    className="h-4 w-4"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                )}
+                {podeEscolher ? "Salvar ZIP como…" : "Baixar ZIP"}
+              </Button>
+              <p
+                role="status"
+                aria-live="polite"
+                className="min-h-4 text-xs leading-4 text-muted sm:text-right"
+              >
+                {mensagemSalvo ?? ""}
+              </p>
+            </div>
+          </div>
+
+          {resultado.erros.length > 0 ? (
+            <details className="mt-4 rounded-lg border border-warn/30 bg-warn-soft px-4 py-3 text-[13px] text-warn">
+              <summary className="font-medium">
+                {resultado.erros.length}{" "}
+                {resultado.erros.length === 1
+                  ? "linha ignorada"
+                  : "linhas ignoradas"}
+              </summary>
+              <ul className="scroll-slim mt-2 max-h-40 list-disc space-y-1 overflow-y-auto overscroll-contain pl-5 leading-relaxed">
+                {resultado.erros.map((erro) => (
+                  <li key={erro.linha}>
+                    <span className="font-medium">Linha {erro.linha}:</span>{" "}
+                    {erro.mensagem}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+
+          {resultado.avisos.length > 0 ? (
+            <div className="mt-4 rounded-lg border border-warn/30 bg-warn-soft px-4 py-3 text-[13px] leading-relaxed text-warn">
+              <p className="font-medium">Alguns textos não foram gerados</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {resultado.avisos.map((aviso, indice) => (
+                  <li key={indice}>{aviso}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          <div className="mt-6 flex items-baseline justify-between gap-4">
+            <h3 className="text-base font-semibold text-ink">
+              Pré-visualização
+            </h3>
+            <p className="text-xs tabular-nums text-muted">
+              {previa.length} de {resultado.produtos.length}
+            </p>
+          </div>
+
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Pré-visualização dos produtos validados"
+            className="scroll-slim mt-3 overflow-x-auto overscroll-contain rounded-xl border border-line bg-surface"
+          >
+            <table
+              className={cn(
+                "w-full border-collapse text-left text-sm",
+                tipo === "roda" ? "min-w-[940px]" : "min-w-[700px]",
+              )}
+            >
+              <caption className="sr-only">
+                Produtos validados a partir da planilha enviada
+              </caption>
+              <thead>
+                <tr className="border-b border-line bg-paper/60">
+                  <th
+                    scope="col"
+                    className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.05em] text-muted"
+                  >
+                    #
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.05em] text-muted"
+                  >
+                    Fabricante
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.05em] text-muted"
+                  >
+                    Modelo
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.05em] text-muted"
+                  >
+                    SKU
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-3 py-2.5 text-right text-xs font-semibold uppercase tracking-[0.05em] text-muted"
+                  >
+                    Qtd
+                  </th>
+                  {tipo === "roda" ? (
+                    <>
+                      <th
+                        scope="col"
+                        className="px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.05em] text-muted"
+                      >
+                        Aro
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.05em] text-muted"
+                      >
+                        Tala
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.05em] text-muted"
+                      >
+                        Furação
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.05em] text-muted"
+                      >
+                        ET
+                      </th>
+                    </>
+                  ) : (
+                    <th
+                      scope="col"
+                      className="px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.05em] text-muted"
+                    >
+                      Diâmetro
+                    </th>
+                  )}
+                  <th
+                    scope="col"
+                    className="px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.05em] text-muted"
+                  >
+                    Acabamento
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-3 py-2.5 text-right text-xs font-semibold uppercase tracking-[0.05em] text-muted"
+                  >
+                    OLX / Face
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-[0.05em] text-muted"
+                  >
+                    Mercado Livre
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {previa.map((produto, indice) => {
+                  const medidas =
+                    tipo === "roda" ? valoresRoda(produto) : null;
+                  return (
+                    <tr
+                      key={`${indice}-${produto.sku}`}
+                      className="border-t border-line transition-colors duration-150 hover:bg-paper/60"
+                    >
+                      <td className="px-4 py-2.5 text-xs tabular-nums text-muted">
+                        {indice + 1}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-ink">
+                        {produto.fabricante || "—"}
+                      </td>
+                      <td className="px-3 py-2.5 font-medium text-ink">
+                        {produto.modelo || "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-muted">
+                        {produto.sku || "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-ink">
+                        {produto.qtd}
+                      </td>
+                      {tipo === "roda" && medidas ? (
+                        <>
+                          <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-ink">
+                            {medidas.aro}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-ink">
+                            {medidas.tala}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-ink">
+                            {medidas.furacao}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-ink">
+                            {produto.offset || "?"}
+                          </td>
+                        </>
+                      ) : (
+                        <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-ink">
+                          {produto.diametro || "—"}
+                        </td>
+                      )}
+                      <td className="whitespace-nowrap px-3 py-2.5 text-muted">
+                        {produto.acabamento || "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums text-ink">
+                        {formatarMoeda(produto.precoAvista)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-right font-medium tabular-nums text-ink">
+                        {formatarMoeda(produto.precoMl)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <p className="mt-2 text-xs leading-relaxed text-muted md:hidden">
+            Deslize a tabela para o lado para ver as demais colunas.
+          </p>
+          <p className="mt-2 text-xs leading-relaxed text-muted">
+            O ZIP contém uma pasta numerada por produto, na mesma ordem da
+            tabela.
+          </p>
+        </section>
+      ) : null}
     </div>
   );
 }

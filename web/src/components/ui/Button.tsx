@@ -3,22 +3,23 @@ import { forwardRef, type ButtonHTMLAttributes } from "react";
 
 import { cn } from "@/lib/utils";
 
-const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:pointer-events-none disabled:opacity-50 active:translate-y-px",
+export const buttonVariants = cva(
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border text-sm font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-60",
   {
     variants: {
       variant: {
         primary:
-          "bg-brand text-ink shadow-brand hover:bg-brand-strong focus-visible:ring-offset-surface",
-        dark: "bg-ink text-white hover:bg-ink-2",
+          "border-ink bg-brand text-ink hover:bg-brand-strong active:bg-brand-strong",
         outline:
-          "border border-line-strong bg-white text-ink hover:border-ink/40 hover:bg-surface",
-        ghost: "text-ink hover:bg-ink/5",
+          "border-line-strong bg-surface text-ink hover:bg-paper active:bg-paper",
+        ghost:
+          "border-transparent bg-transparent text-ink hover:bg-paper active:bg-paper",
       },
       size: {
-        sm: "h-9 px-3 text-sm",
-        md: "h-11 px-4 text-sm",
-        lg: "h-13 px-5 text-base",
+        sm: "h-8 px-2.5 text-[13px]",
+        md: "h-10 px-4",
+        lg: "h-11 px-5",
+        icon: "h-8 w-8",
       },
     },
     defaultVariants: {

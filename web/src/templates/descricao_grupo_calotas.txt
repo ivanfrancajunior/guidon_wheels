@@ -1,0 +1,7 @@
+*{titulo} - {acabamento}*
+Quantidade: {qtd}
+Acabamento: {acabamento}
+Número de peça: {sku}
+Concorrência: {concorrencia}
+Preço OLX / Facebook: {preco_ml}
+Preço Mercado Livre: {preco_avista}

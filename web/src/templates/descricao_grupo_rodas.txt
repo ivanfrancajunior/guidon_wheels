@@ -1,0 +1,11 @@
+{titulo}
+
+ET: {offset}
+Código de peça: {sku}
+SKU: GUIDON: ...
+Acabamento: {acabamento}
+Concorrência: {concorrencia}
+Preço OLX / Facebook: {preco_avista}
+Mercado Livre: {preco_ml}
+
+----------------------------

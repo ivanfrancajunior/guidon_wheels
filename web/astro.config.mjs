@@ -5,6 +5,10 @@ import tailwindcss from '@tailwindcss/vite';
 // https://astro.build/config
 export default defineConfig({
   integrations: [react()],
+  build: {
+    // CSS é pequeno (~25 KB): inlinar remove uma requisição que bloqueia a renderização.
+    inlineStylesheets: "always",
+  },
   vite: {
     plugins: [tailwindcss()],
     server: {

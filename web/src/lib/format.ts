@@ -16,6 +16,11 @@ export function formatarMoeda(valor: number): string {
   return `R$ ${formatarDecimal(valor)}`;
 }
 
+/** Remove espaços nas pontas e colapsa espaços internos repetidos. */
+export function normalizarEspacos(texto: string): string {
+  return texto.replace(/\s+/g, " ").trim();
+}
+
 /** Equivalente ao str.title() do Python (capitaliza após qualquer caractere que não seja letra). */
 export function tituloPython(texto: string): string {
   return texto.replace(/\p{L}+/gu, (palavra) => {

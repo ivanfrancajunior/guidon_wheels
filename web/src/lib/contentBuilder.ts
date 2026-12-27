@@ -1,11 +1,12 @@
-import { formatarDecimal } from "./format";
+import { formatarDecimal, normalizarEspacos } from "./format";
 import { extrairMedidas } from "./models";
 import { TEMPLATES } from "./templates";
 import type { Produto } from "./types";
 
 /**
- * Porte de src/guidon/services/content_builder.py.
- * Mantém os arquivos de template da raiz do repositório como fonte única.
+ * Porte de src/guidon/services/content_builder.py, com as regras da nova
+ * interface: título completo do anúncio na 1ª linha do grupo, normalização
+ * de espaços/caixa e Calotão usando os mesmos templates da Calota.
  */
 
 /** Equivalente ao str.format(**contexto) usado nos templates (placeholders {campo}). */
@@ -29,6 +30,7 @@ export function prepararContexto(produto: Produto): Record<string, string> {
     fabricante: produto.fabricante,
     modelo: produto.modelo,
     bruto_modelo: produto.brutoModelo,
+    titulo: normalizarEspacos(produto.brutoModelo || produto.modelo),
     sku: produto.sku,
     qtd: String(produto.qtd),
     acabamento: produto.acabamento,
@@ -72,14 +74,12 @@ export interface ConteudoProduto {
 
 /**
  * Gera descricao.txt e grupo.txt conforme o tipo do produto.
- * Calotão não possui templates (mesmo comportamento do Python): retorna vazio.
+ * Calota e Calotão compartilham os mesmos templates.
  */
 export function gerarConteudo(produto: Produto): ConteudoProduto {
-  if (produto.tipo === "calotao") return {};
-
   const contexto = prepararContexto(produto);
 
-  if (produto.tipo === "calota") {
+  if (produto.tipo === "calota" || produto.tipo === "calotao") {
     return {
       descricao: formatarTemplate(TEMPLATES.descricaoCalota, contexto),
       grupo: formatarTemplate(TEMPLATES.descricaoGrupoCalotas, contexto),
