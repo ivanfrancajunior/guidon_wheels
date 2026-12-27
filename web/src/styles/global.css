@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Barlow Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
+
+  /* Identidade Guidon: amarelo da logo + preto */
+  --color-brand: #f5e400;
+  --color-brand-strong: #e3d300;
+  --color-brand-soft: #fbf6bf;
+
+  --color-ink: #0d0d0c;
+  --color-ink-2: #1b1b18;
+  --color-surface: #f6f5ef;
+  --color-card: #ffffff;
+  --color-line: #e8e4d8;
+  --color-line-strong: #d7d2c3;
+  --color-muted: #6d6b62;
+  --color-muted-2: #96948a;
+
+  --color-ok: #1c7a4b;
+  --color-ok-soft: #e6f5ec;
+  --color-warn: #8a5a00;
+  --color-warn-soft: #fff5d6;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fdecea;
+
+  --shadow-card: 0 1px 2px rgb(13 13 12 / 0.04), 0 18px 40px -24px rgb(13 13 12 / 0.18);
+  --shadow-brand: 0 12px 28px -14px rgb(163 152 0 / 0.75);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: var(--color-brand);
+    color: var(--color-ink);
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@keyframes guidon-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes guidon-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@layer utilities {
+  .anim-fade-up {
+    animation: guidon-fade-up 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .anim-pop {
+    animation: guidon-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .bg-checker {
+    background-color: #f2f0e8;
+    background-image:
+      linear-gradient(45deg, #e4e1d5 25%, transparent 25%),
+      linear-gradient(-45deg, #e4e1d5 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #e4e1d5 75%),
+      linear-gradient(-45deg, transparent 75%, #e4e1d5 75%);
+    background-size: 20px 20px;
+    background-position:
+      0 0,
+      0 10px,
+      10px -10px,
+      -10px 0px;
+  }
+
+  .bg-dots {
+    background-image: radial-gradient(rgb(13 13 12 / 0.08) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+
+  .scroll-slim {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  .text-outline {
+    -webkit-text-stroke: 1.5px rgb(245 228 0 / 0.9);
+    color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade-up,
+  .anim-pop {
+    animation: none;
+  }
+}

@@ -1,0 +1,11 @@
+---
+import GeradorArquivos from "../components/GeradorArquivos";
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Gerador de Arquivos"
+  description="Envie sua planilha de estoque e baixe um ZIP com as descrições prontas para OLX, Facebook e Mercado Livre. Tudo processado no navegador."
+>
+  <GeradorArquivos client:load />
+</BaseLayout>

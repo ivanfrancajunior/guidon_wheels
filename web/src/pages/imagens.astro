@@ -1,0 +1,11 @@
+---
+import MontagemImagens from "../components/MontagemImagens";
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Montagem de Imagens"
+  description="Monte imagens 2×2 para seus anúncios a partir de uma ou duas fotos, sem cortes e sem upload. O arquivo é gerado direto no seu navegador."
+>
+  <MontagemImagens client:load />
+</BaseLayout>

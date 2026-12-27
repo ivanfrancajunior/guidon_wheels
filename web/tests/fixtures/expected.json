@@ -1,0 +1,24 @@
+{
+  "roda": {
+    "1_Volkswagen_BBS_RS/dados.txt": "6cad2c4288bbcea5c73f23392c496cc62e82db575cba653772fcf9fcb725d56d",
+    "1_Volkswagen_BBS_RS/descricao.txt": "1e354bd74484cacadf253774cfb5093eb011fb32988a1d006b3883a94b7af3b4",
+    "1_Volkswagen_BBS_RS/grupo.txt": "02afa4a02a67a03ce3fb8cd01b39c6a2d4cc6353a9fe65361612bd4319e47c92",
+    "2_Chevrolet_Opala_Aro_15/dados.txt": "df272e694682c936a839c0111589033dcf424c9f07b448fac3ef73919f11b8ac",
+    "2_Chevrolet_Opala_Aro_15/descricao.txt": "e0212cf4dfc08c7e48b31ab2c2a688ebbf9ac966d02a908750e7289567869d99",
+    "2_Chevrolet_Opala_Aro_15/grupo.txt": "992938251c44184f052e63efa924bfba02479e96703775b6a91835901b832f43",
+    "3_Fiat_Uno/dados.txt": "df50a58d5f3b4039c066860f37e8078fd49841231e06ef3ce347c35e5068ee5a",
+    "3_Fiat_Uno/descricao.txt": "131f2e63a4db79b21e579eec33d2f239e45e4bff223776f0eca3a418fb795a0f",
+    "3_Fiat_Uno/grupo.txt": "d085e054d4ee5716cae3e71e801b5129283ff635564a2b627ed0f2c826ab1468"
+  },
+  "calota": {
+    "1_fiat_Calota_Uno/dados.txt": "332648b6f25d094af0ae2eb52d585613acac849ab1bb51c105ecac621b9e3d78",
+    "1_fiat_Calota_Uno/descricao.txt": "7402b0dbf44325f910efad9b4c626fc6f2b1e121555227db981e1c6c6d6bc29d",
+    "1_fiat_Calota_Uno/grupo.txt": "e8813b56af28947125ec472263464b0b3f76880c924e8bd6d2b9b28c61936652",
+    "2_Volkswagen_Calota_Gol_G5/dados.txt": "f3cb5d6375560b320c79cb63d3280d6b05b3518e8194b3d1134b61ff27ee4f7c",
+    "2_Volkswagen_Calota_Gol_G5/descricao.txt": "dfbac9bdef216109fb4b5aefe0587077cb9932c99f1aa50f022df48f7861f0b7",
+    "2_Volkswagen_Calota_Gol_G5/grupo.txt": "9677cdce612b4d95615dca7cb3499ebc854ef0f6f3537e1546059d1f2f667d54",
+    "3_chevrolet_Calota_Onix/dados.txt": "d5f82b812406f70612c6b50adc3cdbb54872296e62b8a279ed1b475e0f6c6fff",
+    "3_chevrolet_Calota_Onix/descricao.txt": "0a86130d0c1b64c792ee0e312db1d0eb95a3a195e5bdcea6f40bcf63f87f6331",
+    "3_chevrolet_Calota_Onix/grupo.txt": "7bcdba8ca53cb202fe219f79b2da6574e137d9d3b6932c8383acc8cc8f8d74bc"
+  }
+}
